@@ -19,6 +19,13 @@ if errorlevel 1 (
 if not exist "bin" mkdir "bin"
 if not exist "obj" mkdir "obj"
 
+echo Compiling FramePulse resources...
+rc.exe /nologo /fo obj\framepulse.res src\framepulse.rc
+if errorlevel 1 (
+    echo [ERROR] Resource compilation failed!
+    exit /b 1
+)
+
 echo Compiling FramePulse (x64 Release)...
 cl.exe /nologo /utf-8 /O2 /GL /MT /EHsc /std:c++17 /W4 /DUNICODE /D_UNICODE /DNOMINMAX /DWIN32_LEAN_AND_MEAN ^
     /Foobj\ ^
@@ -28,6 +35,7 @@ cl.exe /nologo /utf-8 /O2 /GL /MT /EHsc /std:c++17 /W4 /DUNICODE /D_UNICODE /DNO
     src\sys_monitor.cpp ^
     src\overlay_window.cpp ^
     src\settings_window.cpp ^
+    obj\framepulse.res ^
     /Fe:bin\FramePulse.exe ^
     /link /LTCG /SUBSYSTEM:WINDOWS /MANIFEST:EMBED /MANIFESTINPUT:src\framepulse.manifest ^
     user32.lib gdi32.lib advapi32.lib shell32.lib ole32.lib comctl32.lib ^

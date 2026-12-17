@@ -1,5 +1,8 @@
 #pragma once
 
+// Application icon resource ID (lowest ID -> default Windows Explorer .exe icon)
+#define IDI_APPICON          101
+
 // Window messages
 #define WM_TRAYICON          (WM_APP + 1)
 #define WM_CONFIG_CHANGED    (WM_APP + 2)

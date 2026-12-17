@@ -19,6 +19,7 @@ struct AppState {
     HINSTANCE hInst = nullptr;
     HWND ctrlHwnd = nullptr;
     HICON trayIcon = nullptr;
+    HICON bigIcon = nullptr;
     NOTIFYICONDATAW nid = {};
     HWINEVENTHOOK fgHook = nullptr;
 
@@ -34,76 +35,11 @@ struct AppState {
 
 static AppState* g_app = nullptr;
 
-// Generate a crisp 32x32 gold/emerald "FP" badge icon in memory (zero external asset files!)
-static HICON CreateFramePulseIcon() {
-    const int sz = 32;
-    BITMAPV5HEADER bi = {};
-    bi.bV5Size = sizeof(bi);
-    bi.bV5Width = sz;
-    bi.bV5Height = -sz;
-    bi.bV5Planes = 1;
-    bi.bV5BitCount = 32;
-    bi.bV5Compression = BI_BITFIELDS;
-    bi.bV5RedMask   = 0x00FF0000;
-    bi.bV5GreenMask = 0x0000FF00;
-    bi.bV5BlueMask  = 0x000000FF;
-    bi.bV5AlphaMask = 0xFF000000;
-
-    void* bits = nullptr;
-    HDC screenDc = GetDC(nullptr);
-    HBITMAP hColor = CreateDIBSection(screenDc, reinterpret_cast<BITMAPINFO*>(&bi), DIB_RGB_COLORS, &bits, nullptr, 0);
-    ReleaseDC(nullptr, screenDc);
-    if (!hColor || !bits) return LoadIconW(nullptr, IDI_APPLICATION);
-
-    auto* px = static_cast<uint32_t*>(bits);
-    for (int y = 0; y < sz; ++y) {
-        for (int x = 0; x < sz; ++x) {
-            bool corner = (x < 3 && y < 3) || (x >= sz - 3 && y < 3) ||
-                          (x < 3 && y >= sz - 3) || (x >= sz - 3 && y >= sz - 3);
-            if (corner) {
-                px[y * sz + x] = 0x00000000;
-            } else if (x == 0 || y == 0 || x == sz - 1 || y == sz - 1 ||
-                       (x == 1 && y < 4) || (y == 1 && x < 4)) {
-                px[y * sz + x] = 0xFF39D96C; // Crisp Steam green border
-            } else {
-                px[y * sz + x] = 0xFF12161E; // Sleek dark slate fill
-            }
-        }
-    }
-
-    // Draw bold "F" and "P" in gold & emerald green
-    auto fillRect = [&](int x0, int y0, int w, int h, uint32_t col) {
-        for (int y = y0; y < y0 + h && y < sz; ++y) {
-            for (int x = x0; x < x0 + w && x < sz; ++x) {
-                if (x >= 0 && y >= 0) px[y * sz + x] = col;
-            }
-        }
-    };
-
-    const uint32_t gold = 0xFFFFD814;
-    const uint32_t green = 0xFF4BE878;
-
-    // "F" (left side)
-    fillRect(5, 7, 3, 18, gold);
-    fillRect(5, 7, 10, 3, gold);
-    fillRect(5, 14, 8, 3, gold);
-
-    // "P" (right side)
-    fillRect(17, 7, 3, 18, green);
-    fillRect(17, 7, 10, 3, green);
-    fillRect(24, 7, 3, 10, green);
-    fillRect(17, 14, 10, 3, green);
-
-    HBITMAP hMask = CreateBitmap(sz, sz, 1, 1, nullptr);
-    ICONINFO ii = {};
-    ii.fIcon = TRUE;
-    ii.hbmMask = hMask;
-    ii.hbmColor = hColor;
-    HICON hIcon = CreateIconIndirect(&ii);
-
-    DeleteObject(hColor);
-    DeleteObject(hMask);
-    return hIcon ? hIcon : LoadIconW(nullptr, IDI_APPLICATION);
+// Load embedded multi-resolution FramePulse icon (fallback to programmatic icon if resource missing)
+static HICON LoadFramePulseIcon(HINSTANCE hInst, int cx, int cy) {
+    HICON h = static_cast<HICON>(LoadImageW(hInst, MAKEINTRESOURCEW(IDI_APPICON), IMAGE_ICON, cx, cy, LR_DEFAULTCOLOR));
+    if (h) return h;
+    return LoadIconW(nullptr, IDI_APPLICATION);
 }
 
 static void RelaunchAsAdmin(HWND hwnd) {
@@ -313,7 +249,8 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     g_app = &app;
     app.hInst = hInst;
     app.ownPid = GetCurrentProcessId();
-    app.trayIcon = CreateFramePulseIcon();
+    app.trayIcon = LoadFramePulseIcon(hInst, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON));
+    app.bigIcon  = LoadFramePulseIcon(hInst, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON));
 
     LoadConfig(app.config);
 
@@ -355,7 +292,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
     app.fpsMon.Start();
     app.overlay.Create(hInst, app.ctrlHwnd);
     app.settings.Create(hInst, app.ctrlHwnd, &app.config);
-    SendMessageW(app.settings.GetHwnd(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(app.trayIcon));
+    SendMessageW(app.settings.GetHwnd(), WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(app.bigIcon));
     SendMessageW(app.settings.GetHwnd(), WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(app.trayIcon));
 
     // Re-assert topmost immediately whenever a fullscreen game takes focus
@@ -397,6 +334,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, PWSTR lpCmdLine, int) {
 
     if (app.ctrlHwnd) DestroyWindow(app.ctrlHwnd);
     if (app.trayIcon) DestroyIcon(app.trayIcon);
+    if (app.bigIcon) DestroyIcon(app.bigIcon);
     g_app = nullptr;
 
     if (hMutex) CloseHandle(hMutex);
