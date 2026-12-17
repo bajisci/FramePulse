@@ -1,6 +1,10 @@
 # FramePulse
 
-A modern, ultra-lightweight (~250 KB native C++17 / Win32 / Direct2D) real-time framerate and hardware performance overlay for Windows 10/11. Works with **all** games — Steam, Epic, Battle.net, Xbox Game Pass / UWP, GOG, standalone titles, and emulators — without injecting DLLs or triggering anti-cheat.
+A modern, ultra-lightweight (~255 KB native C++17 / Win32 / Direct2D) real-time framerate and hardware performance overlay for Windows 10/11. Works with **all** games — Steam, Epic, Battle.net, Xbox Game Pass / UWP, GOG, standalone titles, and emulators — without injecting DLLs or triggering anti-cheat.
+
+**[Download Latest Release (`FramePulse.exe`)](https://github.com/bajisci/FramePulse/releases/latest)**
+
+![FramePulse Settings](docs/settings.png)
 
 ## Highlights
 
@@ -63,5 +67,11 @@ This produces a standalone, statically linked `bin\FramePulse.exe` with zero ext
     ├── settings_window.*   # High-DPI Win32 configuration UI with live preview
     ├── config.h/.cpp       # Presets, INI persistence, Windows startup integration
     ├── resource.h          # Control, tray menu, and hotkey IDs
+    ├── framepulse.ico      # Multi-resolution application icon
+    ├── framepulse.rc       # Win32 icon resource script
     └── framepulse.manifest # Per-Monitor V2 DPI & ComCtl32 v6 manifest
 ```
+
+## License
+
+Licensed under the [MIT License](LICENSE).
