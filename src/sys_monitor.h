@@ -11,6 +11,8 @@ struct SysSnapshot {
     float cpuTotalPct = 0.0f;
     std::vector<float> cpuCorePct;   // Per logical processor (0..100)
     float cpuClockGhz = 0.0f;
+    bool cpuTempAvailable = false;
+    int cpuTempC = 0;
 
     // RAM
     double ramUsedGB = 0.0;
@@ -38,7 +40,7 @@ public:
     bool Initialize();
     void Shutdown();
 
-    SysSnapshot Sample();
+    SysSnapshot Sample(bool wantCpuTemp = true);
 
 private:
     struct CoreTimes {
@@ -49,6 +51,11 @@ private:
 
     void InitCpu();
     void SampleCpu(SysSnapshot& out);
+    void SampleCpuTemp(SysSnapshot& out);
+    bool TryReadHWiNFOCpuTemp(int& outTempC);
+    bool TryReadAfterburnerCpuTemp(int& outTempC);
+    bool TryReadCoreTempCpuTemp(int& outTempC);
+    bool TryReadAcpiThermalZoneTemp(int& outTempC);
     void SampleRam(SysSnapshot& out);
 
     bool InitNvml();
@@ -85,4 +92,9 @@ private:
     PDH_HCOUNTER m_pdhGpu3d = nullptr;
     PDH_HCOUNTER m_pdhGpuVram = nullptr;
     bool m_pdhPrimed = false;
+
+    // Lazy ACPI thermal zone fallback (only opened if no shared-memory sensor provider is running)
+    PDH_HQUERY m_acpiPdhQuery = nullptr;
+    PDH_HCOUNTER m_acpiThermal = nullptr;
+    bool m_acpiAttempted = false;
 };

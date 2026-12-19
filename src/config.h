@@ -68,6 +68,7 @@ struct Config {
     bool showCpuPct = true;
     bool showCpuPerCore = true;
     bool showCpuClock = false;
+    bool showCpuTemp = true;
 
     bool showGpuPct = true;
     bool showGpuVram = true;

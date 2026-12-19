@@ -18,7 +18,7 @@ A modern, ultra-lightweight (~255 KB native C++17 / Win32 / Direct2D) real-time 
 | Category | Available Metrics |
 |---|---|
 | **Framerate** | Current FPS, Rolling 10s `↓Min / ↑Max` FPS, 1% Low FPS, Frametime (ms), Live FPS History Graph, Active Process Name |
-| **CPU** | Overall CPU Utilization (%), Per-Core CPU Usage Bar Graph (highlights bottlenecked threads), CPU Clock Speed (GHz) |
+| **CPU** | Overall CPU Utilization (%), Per-Core CPU Usage Bar Graph (highlights bottlenecked threads), CPU Clock Speed (GHz), CPU Temperature (°C) *(user-mode via HWiNFO64, MSI Afterburner, Core Temp shared memory, or Windows ACPI thermal zones — zero kernel drivers)* |
 | **GPU** | GPU Utilization (%), Dedicated VRAM Usage (GB), GPU Temperature (°C), GPU Clock (MHz) *(NVIDIA NVML primary; universal DXGI + PDH fallback for AMD & Intel)* |
 | **Memory** | System RAM Usage (Used / Total GB & %) |
 

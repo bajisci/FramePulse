@@ -16,6 +16,7 @@ void Config::ApplyPreset(DetailPreset p) {
             showCpuPct = false;
             showCpuPerCore = false;
             showCpuClock = false;
+            showCpuTemp = false;
             showGpuPct = false;
             showGpuVram = false;
             showGpuTemp = false;
@@ -32,6 +33,7 @@ void Config::ApplyPreset(DetailPreset p) {
             showCpuPct = false;
             showCpuPerCore = false;
             showCpuClock = false;
+            showCpuTemp = false;
             showGpuPct = false;
             showGpuVram = false;
             showGpuTemp = false;
@@ -48,6 +50,7 @@ void Config::ApplyPreset(DetailPreset p) {
             showCpuPct = true;
             showCpuPerCore = false;
             showCpuClock = false;
+            showCpuTemp = true;
             showGpuPct = true;
             showGpuVram = true;
             showGpuTemp = true;
@@ -64,6 +67,7 @@ void Config::ApplyPreset(DetailPreset p) {
             showCpuPct = true;
             showCpuPerCore = true;
             showCpuClock = false;
+            showCpuTemp = true;
             showGpuPct = true;
             showGpuVram = true;
             showGpuTemp = true;
@@ -89,6 +93,7 @@ DetailPreset Config::DetectMatchingPreset() const {
             test.showCpuPct == showCpuPct &&
             test.showCpuPerCore == showCpuPerCore &&
             test.showCpuClock == showCpuClock &&
+            test.showCpuTemp == showCpuTemp &&
             test.showGpuPct == showGpuPct &&
             test.showGpuVram == showGpuVram &&
             test.showGpuTemp == showGpuTemp &&
@@ -166,6 +171,7 @@ bool LoadConfig(Config& cfg) {
     cfg.showCpuPct = ReadIniInt(L"Metrics", L"ShowCpuPct", 1, path) != 0;
     cfg.showCpuPerCore = ReadIniInt(L"Metrics", L"ShowCpuPerCore", 1, path) != 0;
     cfg.showCpuClock = ReadIniInt(L"Metrics", L"ShowCpuClock", 0, path) != 0;
+    cfg.showCpuTemp = ReadIniInt(L"Metrics", L"ShowCpuTemp", 1, path) != 0;
 
     cfg.showGpuPct = ReadIniInt(L"Metrics", L"ShowGpuPct", 1, path) != 0;
     cfg.showGpuVram = ReadIniInt(L"Metrics", L"ShowGpuVram", 1, path) != 0;
@@ -210,6 +216,7 @@ bool SaveConfig(const Config& cfg) {
     WriteIniInt(L"Metrics", L"ShowCpuPct", cfg.showCpuPct ? 1 : 0, path);
     WriteIniInt(L"Metrics", L"ShowCpuPerCore", cfg.showCpuPerCore ? 1 : 0, path);
     WriteIniInt(L"Metrics", L"ShowCpuClock", cfg.showCpuClock ? 1 : 0, path);
+    WriteIniInt(L"Metrics", L"ShowCpuTemp", cfg.showCpuTemp ? 1 : 0, path);
 
     WriteIniInt(L"Metrics", L"ShowGpuPct", cfg.showGpuPct ? 1 : 0, path);
     WriteIniInt(L"Metrics", L"ShowGpuVram", cfg.showGpuVram ? 1 : 0, path);

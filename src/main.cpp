@@ -75,7 +75,7 @@ static void UpdateTickTimer(AppState* app) {
 
 static void PerformOverlayTick(AppState* app) {
     FpsSnapshot fps = app->fpsMon.Sample(app->ownPid);
-    SysSnapshot sys = app->sysMon.Sample();
+    SysSnapshot sys = app->sysMon.Sample(app->config.showCpuTemp);
     app->overlay.UpdateAndRender(app->config, fps, sys);
 
     if (app->settings.IsVisible()) {

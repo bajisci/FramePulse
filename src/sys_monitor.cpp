@@ -3,6 +3,7 @@
 #include <powrprof.h>
 #include <pdhmsg.h>
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
 
@@ -363,6 +364,11 @@ void SysMonitor::InitDxgiAndPdh() {
 }
 
 void SysMonitor::ShutdownDxgiAndPdh() {
+    if (m_acpiPdhQuery) {
+        PdhCloseQuery(m_acpiPdhQuery);
+        m_acpiPdhQuery = nullptr;
+        m_acpiThermal = nullptr;
+    }
     if (m_pdhQuery) {
         PdhCloseQuery(m_pdhQuery);
         m_pdhQuery = nullptr;
@@ -433,7 +439,267 @@ void SysMonitor::SampleFallbackGpu(SysSnapshot& out) {
     }
 }
 
-SysSnapshot SysMonitor::Sample() {
+static std::string ToLowerAscii(const char* s, size_t maxLen) {
+    size_t len = strnlen(s, maxLen);
+    std::string out(len, '\0');
+    for (size_t i = 0; i < len; ++i) {
+        out[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[i])));
+    }
+    return out;
+}
+
+#pragma pack(push, 1)
+struct HwInfoHeader {
+    DWORD dwSignature;
+    DWORD dwVersion;
+    DWORD dwRevision;
+    long long pollTime;
+    DWORD dwOffsetOfSensorSection;
+    DWORD dwSizeOfSensorElement;
+    DWORD dwNumSensorElements;
+    DWORD dwOffsetOfReadingSection;
+    DWORD dwSizeOfReadingElement;
+    DWORD dwNumReadingElements;
+};
+
+struct HwInfoReading {
+    DWORD tReading; // 1 = Temperature
+    DWORD dwSensorIndex;
+    DWORD dwReadingID;
+    char szLabelOrig[128];
+    char szLabelUser[128];
+    char szUnit[16];
+    double value;
+    double valueMin;
+    double valueMax;
+    double valueAvg;
+};
+
+struct MahmHeader {
+    DWORD dwSignature; // 'MAHM' = 0x4D41484D
+    DWORD dwVersion;
+    DWORD dwHeaderSize;
+    DWORD dwNumEntries;
+    DWORD dwEntrySize;
+    int time;
+    DWORD dwNumGpuEntries;
+    DWORD dwGpuEntrySize;
+};
+
+struct MahmEntry {
+    char szSrcName[260];
+    char szSrcUnits[260];
+    char szLocalizedSrcName[260];
+    char szLocalizedSrcUnits[260];
+    char szRecommendedFormat[260];
+    float data;
+    float minLimit;
+    float maxLimit;
+    DWORD dwFlags;
+    DWORD dwGpu;
+    DWORD dwSrcId;
+};
+
+struct CoreTempData {
+    unsigned int uiLoad[256];
+    unsigned int uiTjMax[128];
+    unsigned int uiCoreCnt;
+    unsigned int uiCPUCnt;
+    float fTemp[256];
+    float fVID;
+    float fCPUSpeed;
+    float fFSBSpeed;
+    float fMultiplier;
+    char sCPUName[100];
+    unsigned char ucFahrenheit;
+    unsigned char ucDeltaToTjMax;
+};
+#pragma pack(pop)
+
+bool SysMonitor::TryReadHWiNFOCpuTemp(int& outTempC) {
+    HANDLE hMap = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Global\\HWiNFO_SENS_SM2");
+    if (!hMap) hMap = OpenFileMappingW(FILE_MAP_READ, FALSE, L"Local\\HWiNFO_SENS_SM2");
+    if (!hMap) return false;
+
+    const BYTE* base = static_cast<const BYTE*>(MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0));
+    if (!base) {
+        CloseHandle(hMap);
+        return false;
+    }
+
+    bool found = false;
+    const auto* hdr = reinterpret_cast<const HwInfoHeader*>(base);
+    if (hdr->dwSignature == 0x53695748u && // 'HWiS'
+        hdr->dwSizeOfReadingElement >= sizeof(HwInfoReading) &&
+        hdr->dwNumReadingElements > 0 && hdr->dwNumReadingElements < 4096) {
+        int bestPriority = 0;
+        double bestTemp = 0.0;
+
+        for (DWORD i = 0; i < hdr->dwNumReadingElements; ++i) {
+            const auto* r = reinterpret_cast<const HwInfoReading*>(
+                base + hdr->dwOffsetOfReadingSection + static_cast<size_t>(i) * hdr->dwSizeOfReadingElement);
+            if (r->tReading != 1) continue; // Temperature only
+            if (r->value < 1.0 || r->value > 130.0) continue;
+
+            std::string lbl = ToLowerAscii(r->szLabelOrig, sizeof(r->szLabelOrig));
+            int prio = 0;
+            if (lbl == "cpu package" || lbl == "cpu (tctl/tdie)" || lbl == "cpu die (average)") prio = 4;
+            else if (lbl == "core max" || lbl == "core temperatures" || lbl == "cpu tdie") prio = 3;
+            else if (lbl.find("cpu package") != std::string::npos || lbl.find("tctl") != std::string::npos) prio = 3;
+            else if (lbl.find("cpu") != std::string::npos && lbl.find("gpu") == std::string::npos) prio = 2;
+            else if (lbl.find("core") != std::string::npos && lbl.find("gpu") == std::string::npos) prio = 1;
+
+            if (prio > bestPriority) {
+                bestPriority = prio;
+                bestTemp = r->value;
+            }
+        }
+        if (bestPriority > 0) {
+            outTempC = static_cast<int>(std::round(bestTemp));
+            found = true;
+        }
+    }
+
+    UnmapViewOfFile(base);
+    CloseHandle(hMap);
+    return found;
+}
+
+bool SysMonitor::TryReadAfterburnerCpuTemp(int& outTempC) {
+    HANDLE hMap = OpenFileMappingW(FILE_MAP_READ, FALSE, L"MAHMSharedMemory");
+    if (!hMap) return false;
+
+    const BYTE* base = static_cast<const BYTE*>(MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0));
+    if (!base) {
+        CloseHandle(hMap);
+        return false;
+    }
+
+    bool found = false;
+    const auto* hdr = reinterpret_cast<const MahmHeader*>(base);
+    if (hdr->dwSignature == 0x4D41484Du && // 'MAHM'
+        hdr->dwEntrySize >= sizeof(MahmEntry) &&
+        hdr->dwNumEntries > 0 && hdr->dwNumEntries < 1024) {
+        int bestPriority = 0;
+        float bestTemp = 0.0f;
+
+        for (DWORD i = 0; i < hdr->dwNumEntries; ++i) {
+            const auto* e = reinterpret_cast<const MahmEntry*>(
+                base + hdr->dwHeaderSize + static_cast<size_t>(i) * hdr->dwEntrySize);
+            if (!std::isfinite(e->data) || e->data < 1.0f || e->data > 130.0f) continue;
+
+            std::string name = ToLowerAscii(e->szSrcName, sizeof(e->szSrcName));
+            int prio = 0;
+            if (name == "cpu temperature") prio = 3;
+            else if (e->dwSrcId == 0x80u) prio = 2; // MONITORING_SOURCE_ID_CPU_TEMPERATURE
+            else if (name.find("cpu") != std::string::npos && name.find("temp") != std::string::npos) prio = 1;
+
+            if (prio > bestPriority || (prio == bestPriority && prio == 2 && e->data > bestTemp)) {
+                bestPriority = prio;
+                bestTemp = e->data;
+            }
+        }
+        if (bestPriority > 0) {
+            outTempC = static_cast<int>(std::round(bestTemp));
+            found = true;
+        }
+    }
+
+    UnmapViewOfFile(base);
+    CloseHandle(hMap);
+    return found;
+}
+
+bool SysMonitor::TryReadCoreTempCpuTemp(int& outTempC) {
+    HANDLE hMap = OpenFileMappingW(FILE_MAP_READ, FALSE, L"CoreTempMappingObjectEx");
+    if (!hMap) hMap = OpenFileMappingW(FILE_MAP_READ, FALSE, L"CoreTempMappingObject");
+    if (!hMap) return false;
+
+    const auto* data = static_cast<const CoreTempData*>(MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, sizeof(CoreTempData)));
+    if (!data) {
+        CloseHandle(hMap);
+        return false;
+    }
+
+    bool found = false;
+    unsigned int totalCores = std::min<unsigned int>(256u, data->uiCoreCnt * std::max<unsigned int>(1u, data->uiCPUCnt));
+    float maxTemp = -999.0f;
+    for (unsigned int i = 0; i < totalCores; ++i) {
+        float t = data->fTemp[i];
+        if (data->ucDeltaToTjMax && i < 128 && data->uiTjMax[i] > 0) {
+            t = static_cast<float>(data->uiTjMax[i]) - t;
+        }
+        if (data->ucFahrenheit) {
+            t = (t - 32.0f) * (5.0f / 9.0f);
+        }
+        if (std::isfinite(t) && t > 1.0f && t < 130.0f && t > maxTemp) {
+            maxTemp = t;
+            found = true;
+        }
+    }
+    if (found) {
+        outTempC = static_cast<int>(std::round(maxTemp));
+    }
+
+    UnmapViewOfFile(data);
+    CloseHandle(hMap);
+    return found;
+}
+
+bool SysMonitor::TryReadAcpiThermalZoneTemp(int& outTempC) {
+    if (!m_acpiAttempted) {
+        m_acpiAttempted = true;
+        if (PdhOpenQueryW(nullptr, 0, &m_acpiPdhQuery) == ERROR_SUCCESS) {
+            if (PdhAddEnglishCounterW(m_acpiPdhQuery, L"\\Thermal Zone Information(*)\\Temperature", 0, &m_acpiThermal) != ERROR_SUCCESS) {
+                PdhCloseQuery(m_acpiPdhQuery);
+                m_acpiPdhQuery = nullptr;
+                m_acpiThermal = nullptr;
+            }
+        }
+    }
+    if (!m_acpiPdhQuery || !m_acpiThermal) return false;
+
+    if (PdhCollectQueryData(m_acpiPdhQuery) != ERROR_SUCCESS) return false;
+
+    DWORD bufSize = 0, itemCount = 0;
+    PDH_STATUS st = PdhGetFormattedCounterArrayW(m_acpiThermal, PDH_FMT_DOUBLE, &bufSize, &itemCount, nullptr);
+    if (st != PDH_MORE_DATA || bufSize == 0) return false;
+
+    std::vector<BYTE> buf(bufSize);
+    auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buf.data());
+    if (PdhGetFormattedCounterArrayW(m_acpiThermal, PDH_FMT_DOUBLE, &bufSize, &itemCount, items) != ERROR_SUCCESS) {
+        return false;
+    }
+
+    double maxC = -999.0;
+    bool found = false;
+    for (DWORD i = 0; i < itemCount; ++i) {
+        if (items[i].FmtValue.CStatus == ERROR_SUCCESS && items[i].FmtValue.doubleValue > 200.0) {
+            double c = items[i].FmtValue.doubleValue - 273.15;
+            if (c > 1.0 && c < 130.0 && c > maxC) {
+                maxC = c;
+                found = true;
+            }
+        }
+    }
+    if (found) {
+        outTempC = static_cast<int>(std::round(maxC));
+    }
+    return found;
+}
+
+void SysMonitor::SampleCpuTemp(SysSnapshot& out) {
+    int tempC = 0;
+    if (TryReadHWiNFOCpuTemp(tempC) ||
+        TryReadAfterburnerCpuTemp(tempC) ||
+        TryReadCoreTempCpuTemp(tempC) ||
+        TryReadAcpiThermalZoneTemp(tempC)) {
+        out.cpuTempC = tempC;
+        out.cpuTempAvailable = true;
+    }
+}
+
+SysSnapshot SysMonitor::Sample(bool wantCpuTemp) {
     SysSnapshot snap;
 
     if (m_pdhQuery) {
@@ -441,6 +707,9 @@ SysSnapshot SysMonitor::Sample() {
     }
 
     SampleCpu(snap);
+    if (wantCpuTemp) {
+        SampleCpuTemp(snap);
+    }
     SampleRam(snap);
 
     if (!SampleNvml(snap)) {

@@ -593,6 +593,15 @@ void OverlayWindow::UpdateAndRender(const Config& cfg, const FpsSnapshot& fps, c
     std::wstring strCpuVal;
     swprintf_s(buf, L"%.0f%%", std::round(sys.cpuTotalPct));
     strCpuVal = buf;
+    std::wstring strCpuTemp;
+    if (cfg.showCpuTemp) {
+        if (sys.cpuTempAvailable) {
+            swprintf_s(buf, L"%d\u00B0C", sys.cpuTempC);
+            strCpuTemp = buf;
+        } else {
+            strCpuTemp = L"--\u00B0C";
+        }
+    }
     std::wstring strCpuClock;
     if (cfg.showCpuClock && sys.cpuClockGhz > 0.1f) {
         swprintf_s(buf, L"%.2fGHz", sys.cpuClockGhz);
@@ -632,7 +641,7 @@ void OverlayWindow::UpdateAndRender(const Config& cfg, const FpsSnapshot& fps, c
     strRamPct = buf;
 
     bool hasFpsSection = cfg.showFps || cfg.showFpsMinMax || cfg.showFps1PctLow || cfg.showFrametime || cfg.showFpsGraph;
-    bool hasCpuSection = cfg.showCpuPct || cfg.showCpuPerCore || cfg.showCpuClock;
+    bool hasCpuSection = cfg.showCpuPct || cfg.showCpuPerCore || cfg.showCpuClock || cfg.showCpuTemp;
     bool hasGpuSection = cfg.showGpuPct || cfg.showGpuTemp || cfg.showGpuClock || cfg.showGpuVram;
     bool hasRamSection = cfg.showRam;
     bool hasAppSection = cfg.showAppName && !fps.activeAppName.empty();
@@ -684,6 +693,9 @@ void OverlayWindow::UpdateAndRender(const Config& cfg, const FpsSnapshot& fps, c
             curX += MeasureTextWidth(L"CPU", m_fmtLbl);
             if (cfg.showCpuPct) {
                 curX += std::round(5.0f * scale) + std::max(MeasureTextWidth(L"99%", m_fmtVal), MeasureTextWidth(strCpuVal, m_fmtVal));
+            }
+            if (!strCpuTemp.empty()) {
+                curX += itemGap + MeasureTextWidth(strCpuTemp, m_fmtVal);
             }
             if (!strCpuClock.empty()) {
                 curX += itemGap + MeasureTextWidth(strCpuClock, m_fmtTiny);
@@ -807,6 +819,13 @@ void OverlayWindow::UpdateAndRender(const Config& cfg, const FpsSnapshot& fps, c
                                  ScaleAlpha(th.cpuColor, textAlpha), DWRITE_TEXT_ALIGNMENT_TRAILING);
                 curX += vw;
             }
+            if (!strCpuTemp.empty()) {
+                curX += itemGap;
+                float tw = MeasureTextWidth(strCpuTemp, m_fmtVal);
+                D2D1_COLOR_F tCol = (sys.cpuTempAvailable && sys.cpuTempC >= 90) ? Rgba(1.0f, 0.35f, 0.35f) : th.textMain;
+                DrawShadowedText(strCpuTemp, m_fmtVal, curX, topY, tw + 2.0f, rowH, ScaleAlpha(tCol, textAlpha));
+                curX += tw;
+            }
             if (!strCpuClock.empty()) {
                 curX += itemGap;
                 float cw = MeasureTextWidth(strCpuClock, m_fmtTiny);
@@ -904,8 +923,12 @@ void OverlayWindow::UpdateAndRender(const Config& cfg, const FpsSnapshot& fps, c
         if (cfg.showFpsGraph) {
             rows.push_back({ L"", L"", th.graphLine, false, 1 });
         }
-        if (cfg.showCpuPct || cfg.showCpuClock) {
+        if (cfg.showCpuPct || cfg.showCpuTemp || cfg.showCpuClock) {
             std::wstring val = cfg.showCpuPct ? strCpuVal : L"";
+            if (!strCpuTemp.empty()) {
+                if (!val.empty()) val += L"  ";
+                val += strCpuTemp;
+            }
             if (!strCpuClock.empty()) {
                 if (!val.empty()) val += L"  ";
                 val += strCpuClock;

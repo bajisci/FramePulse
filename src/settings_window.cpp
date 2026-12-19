@@ -42,7 +42,7 @@ bool SettingsWindow::Create(HINSTANCE hInst, HWND notifyHwnd, Config* cfg) {
     if (hdc) ReleaseDC(nullptr, hdc);
 
     const int clientW = S(628);
-    const int clientH = S(672);
+    const int clientH = S(696);
     DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
     RECT rc = { 0, 0, clientW, clientH };
     AdjustWindowRectEx(&rc, style, FALSE, 0);
@@ -184,7 +184,7 @@ void SettingsWindow::CreateControls() {
     SendMessageW(cbRefresh, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"10 Hz (Smooth Graphs)"));
 
     // ===== Group 2: Metrics =====
-    make(L"BUTTON", L"Overlay Metrics (Toggle Any Combination)", BS_GROUPBOX, 14, 142, 600, 228, 0, true);
+    make(L"BUTTON", L"Overlay Metrics (Toggle Any Combination)", BS_GROUPBOX, 14, 142, 600, 252, 0, true);
 
     // Left column (Framerate)
     make(L"BUTTON", L"FPS Counter", BS_AUTOCHECKBOX | WS_TABSTOP, 28, 168, 260, 22, IDC_CHK_FPS);
@@ -198,17 +198,18 @@ void SettingsWindow::CreateControls() {
     make(L"BUTTON", L"CPU Utilization (%)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 168, 268, 22, IDC_CHK_CPU_PCT);
     make(L"BUTTON", L"CPU Per-Core Usage Graph", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 192, 268, 22, IDC_CHK_CPU_CORES);
     make(L"BUTTON", L"CPU Clock Speed (GHz)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 216, 268, 22, IDC_CHK_CPU_CLOCK);
-    make(L"BUTTON", L"GPU Utilization (%)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 240, 268, 22, IDC_CHK_GPU_PCT);
-    make(L"BUTTON", L"GPU VRAM Usage (GB)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 264, 268, 22, IDC_CHK_GPU_VRAM);
-    make(L"BUTTON", L"GPU Temperature (\u00B0C)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 288, 268, 22, IDC_CHK_GPU_TEMP);
-    make(L"BUTTON", L"GPU Clock (MHz)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 312, 268, 22, IDC_CHK_GPU_CLOCK);
-    make(L"BUTTON", L"System RAM Usage (GB / %)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 336, 268, 22, IDC_CHK_RAM);
+    make(L"BUTTON", L"CPU Temperature (\u00B0C)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 240, 268, 22, IDC_CHK_CPU_TEMP);
+    make(L"BUTTON", L"GPU Utilization (%)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 264, 268, 22, IDC_CHK_GPU_PCT);
+    make(L"BUTTON", L"GPU VRAM Usage (GB)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 288, 268, 22, IDC_CHK_GPU_VRAM);
+    make(L"BUTTON", L"GPU Temperature (\u00B0C)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 312, 268, 22, IDC_CHK_GPU_TEMP);
+    make(L"BUTTON", L"GPU Clock (MHz)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 336, 268, 22, IDC_CHK_GPU_CLOCK);
+    make(L"BUTTON", L"System RAM Usage (GB / %)", BS_AUTOCHECKBOX | WS_TABSTOP, 326, 360, 268, 22, IDC_CHK_RAM);
 
     // ===== Group 3: Position, Size & Appearance =====
-    make(L"BUTTON", L"Position, Text Size && Appearance", BS_GROUPBOX, 14, 380, 600, 216, 0, true);
+    make(L"BUTTON", L"Position, Text Size && Appearance", BS_GROUPBOX, 14, 404, 600, 216, 0, true);
 
-    make(L"STATIC", L"Screen Position:", SS_LEFT | SS_CENTERIMAGE, 28, 406, 102, 22);
-    HWND cbPos = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 134, 404, 168, 200, IDC_COMBO_POSITION);
+    make(L"STATIC", L"Screen Position:", SS_LEFT | SS_CENTERIMAGE, 28, 430, 102, 22);
+    HWND cbPos = make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 134, 428, 168, 200, IDC_COMBO_POSITION);
     SendMessageW(cbPos, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top-Left"));
     SendMessageW(cbPos, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top-Center"));
     SendMessageW(cbPos, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Top-Right"));
@@ -217,8 +218,8 @@ void SettingsWindow::CreateControls() {
     SendMessageW(cbPos, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Bottom-Right"));
     SendMessageW(cbPos, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Custom (Dragged)"));
 
-    make(L"STATIC", L"Monitor:", SS_LEFT | SS_CENTERIMAGE, 326, 406, 62, 22);
-    make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 392, 404, 208, 160, IDC_COMBO_MONITOR);
+    make(L"STATIC", L"Monitor:", SS_LEFT | SS_CENTERIMAGE, 326, 430, 62, 22);
+    make(L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 392, 428, 208, 160, IDC_COMBO_MONITOR);
     PopulateMonitors();
 
     auto makeSlider = [&](const wchar_t* label, const wchar_t* unit, int y,
@@ -237,27 +238,27 @@ void SettingsWindow::CreateControls() {
         make(L"STATIC", unit, SS_LEFT | SS_CENTERIMAGE, xBase + lblW + slW + editW + 10, y, 22, 22);
     };
 
-    makeSlider(L"Text Size:",    L"pt", 438, IDC_SLIDER_FONT,      IDC_LBL_FONT_VAL, 10,  48,  28, 90, 114, 42);
-    makeSlider(L"Bg Opacity:",   L"%",  468, IDC_SLIDER_BG_ALPHA,  IDC_LBL_BG_VAL,    0, 100,  28, 90, 114, 42);
-    makeSlider(L"Text Opacity:", L"%",  498, IDC_SLIDER_TXT_ALPHA, IDC_LBL_TXT_VAL,  30, 100,  28, 90, 114, 42);
+    makeSlider(L"Text Size:",    L"pt", 462, IDC_SLIDER_FONT,      IDC_LBL_FONT_VAL, 10,  48,  28, 90, 114, 42);
+    makeSlider(L"Bg Opacity:",   L"%",  492, IDC_SLIDER_BG_ALPHA,  IDC_LBL_BG_VAL,    0, 100,  28, 90, 114, 42);
+    makeSlider(L"Text Opacity:", L"%",  522, IDC_SLIDER_TXT_ALPHA, IDC_LBL_TXT_VAL,  30, 100,  28, 90, 114, 42);
 
-    makeSlider(L"Margin X:",     L"px", 438, IDC_SLIDER_OFFSET_X,  IDC_LBL_OFFX_VAL,  0, 500, 326, 72, 132, 44);
-    makeSlider(L"Margin Y:",     L"px", 468, IDC_SLIDER_OFFSET_Y,  IDC_LBL_OFFY_VAL,  0, 500, 326, 72, 132, 44);
+    makeSlider(L"Margin X:",     L"px", 462, IDC_SLIDER_OFFSET_X,  IDC_LBL_OFFX_VAL,  0, 500, 326, 72, 132, 44);
+    makeSlider(L"Margin Y:",     L"px", 492, IDC_SLIDER_OFFSET_Y,  IDC_LBL_OFFY_VAL,  0, 500, 326, 72, 132, 44);
 
     // Behavior toggles inside Position group
-    make(L"BUTTON", L"Show Overlay (F12)", BS_AUTOCHECKBOX | WS_TABSTOP, 28, 534, 168, 22, IDC_CHK_VISIBLE);
-    make(L"BUTTON", L"Games Only (Hide on Desktop)", BS_AUTOCHECKBOX | WS_TABSTOP, 204, 534, 220, 22, IDC_CHK_GAMES_ONLY);
-    make(L"BUTTON", L"Start with Windows", BS_AUTOCHECKBOX | WS_TABSTOP, 440, 534, 160, 22, IDC_CHK_STARTUP);
+    make(L"BUTTON", L"Show Overlay (F12)", BS_AUTOCHECKBOX | WS_TABSTOP, 28, 558, 168, 22, IDC_CHK_VISIBLE);
+    make(L"BUTTON", L"Games Only (Hide on Desktop)", BS_AUTOCHECKBOX | WS_TABSTOP, 204, 558, 220, 22, IDC_CHK_GAMES_ONLY);
+    make(L"BUTTON", L"Start with Windows", BS_AUTOCHECKBOX | WS_TABSTOP, 440, 558, 160, 22, IDC_CHK_STARTUP);
 
     make(L"BUTTON", L"Unlock Overlay Position (Drag Anywhere on Screen with Mouse)",
-         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 562, 540, 22, IDC_CHK_DRAG_MODE, true);
+         BS_AUTOCHECKBOX | WS_TABSTOP, 28, 586, 540, 22, IDC_CHK_DRAG_MODE, true);
 
     // Footer hotkeys + action buttons
     make(L"STATIC", L"Hotkeys:  F12 Toggle Overlay   |   F11 Cycle Corner   |   F10 Cycle Preset",
-         SS_LEFT | SS_CENTERIMAGE, 16, 604, 596, 20);
+         SS_LEFT | SS_CENTERIMAGE, 16, 628, 596, 20);
 
-    make(L"BUTTON", L"Reset Defaults", BS_PUSHBUTTON | WS_TABSTOP, 14, 632, 130, 28, IDC_BTN_RESET);
-    make(L"BUTTON", L"Hide to System Tray", BS_PUSHBUTTON | WS_TABSTOP, 458, 632, 156, 28, IDC_BTN_HIDE_TRAY);
+    make(L"BUTTON", L"Reset Defaults", BS_PUSHBUTTON | WS_TABSTOP, 14, 656, 130, 28, IDC_BTN_RESET);
+    make(L"BUTTON", L"Hide to System Tray", BS_PUSHBUTTON | WS_TABSTOP, 458, 656, 156, 28, IDC_BTN_HIDE_TRAY);
 }
 
 void SettingsWindow::UpdateSliderEdits(int skipEditId) {
@@ -363,6 +364,7 @@ void SettingsWindow::SyncFromConfig() {
     setChk(IDC_CHK_CPU_PCT, m_cfg->showCpuPct);
     setChk(IDC_CHK_CPU_CORES, m_cfg->showCpuPerCore);
     setChk(IDC_CHK_CPU_CLOCK, m_cfg->showCpuClock);
+    setChk(IDC_CHK_CPU_TEMP, m_cfg->showCpuTemp);
     setChk(IDC_CHK_GPU_PCT, m_cfg->showGpuPct);
     setChk(IDC_CHK_GPU_VRAM, m_cfg->showGpuVram);
     setChk(IDC_CHK_GPU_TEMP, m_cfg->showGpuTemp);
@@ -504,6 +506,7 @@ LRESULT SettingsWindow::WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lPara
                     case IDC_CHK_CPU_PCT:    m_cfg->showCpuPct = getChk(id); break;
                     case IDC_CHK_CPU_CORES:  m_cfg->showCpuPerCore = getChk(id); break;
                     case IDC_CHK_CPU_CLOCK:  m_cfg->showCpuClock = getChk(id); break;
+                    case IDC_CHK_CPU_TEMP:   m_cfg->showCpuTemp = getChk(id); break;
                     case IDC_CHK_GPU_PCT:    m_cfg->showGpuPct = getChk(id); break;
                     case IDC_CHK_GPU_VRAM:   m_cfg->showGpuVram = getChk(id); break;
                     case IDC_CHK_GPU_TEMP:   m_cfg->showGpuTemp = getChk(id); break;

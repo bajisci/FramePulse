@@ -38,6 +38,7 @@
 #define IDC_CHK_CPU_PCT      3106
 #define IDC_CHK_CPU_CORES    3107
 #define IDC_CHK_CPU_CLOCK    3108
+#define IDC_CHK_CPU_TEMP     3115
 #define IDC_CHK_GPU_PCT      3109
 #define IDC_CHK_GPU_VRAM     3110
 #define IDC_CHK_GPU_TEMP     3111
